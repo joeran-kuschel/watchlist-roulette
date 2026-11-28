@@ -17,7 +17,7 @@ docker compose up --build
 
 - App: http://localhost:8080 (the API is behind it at `/api`; the backend itself is not published)
 
-Import your watchlist with the API for now (the UI is still to be built):
+Import your watchlist on the Import page of the app (a Letterboxd or IMDb CSV export): it shows what would change before anything is written. The same import is available through the API, and the roulette too:
 
 ```sh
 curl -F file=@watchlist.csv 'http://localhost:8080/api/films/import?dryRun=true'   # preview
@@ -49,8 +49,8 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build backen
 Tests and checks:
 
 ```sh
-cd backend  && npm test && npm run type-check
-cd frontend && npm run test:unit -- --run && npm run type-check && npm run lint
+cd backend  && npm test && npm run type-check && npm run lint && npm run format:check
+cd frontend && npm run test:unit -- --run && npm run type-check && npm run lint && npm run format:check
 ```
 
 ## Layout
