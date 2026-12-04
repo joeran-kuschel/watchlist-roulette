@@ -5,7 +5,7 @@ RUN npm ci
 COPY . .
 RUN npm run build-only
 
-FROM nginx:1.29-alpine
+FROM nginx:1.31-alpine
 ENV BACKEND_URL=http://backend:3000 NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1
 COPY nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html
