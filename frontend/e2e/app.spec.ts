@@ -45,6 +45,7 @@ async function stubApi(page: Page) {
     const json = (body: unknown, status = 200) =>
       route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
 
+    if (path === '/films/added-years') return json({ years: [2024, 2022] })
     if (path === '/films/random') return json(films.find((f) => !f.watchedAt))
     if (path === '/films/import') {
       // The form field is only there when the box "Also delete watched films" is ticked
@@ -235,6 +236,15 @@ test('the watchlist lists films, can be searched and updates a film', async ({ p
   await page.getByLabel('Search by title').fill('after')
   await page.getByRole('button', { name: 'Search' }).click()
   await expect(page).toHaveURL(/q=after/)
+})
+
+test('the watchlist filters by the year a film was added', async ({ page }) => {
+  const calls = await stubApi(page)
+  await page.goto('/watchlist')
+  await page.getByLabel('Year added').selectOption('2022')
+  await expect(page).toHaveURL(/added=2022/)
+  await expect.poll(() => calls.some((c) => c.includes('addedYear=2022'))).toBe(true)
+  await expectAccessible(page)
 })
 
 test('going back from a film keeps the search, filters and page of the watchlist', async ({

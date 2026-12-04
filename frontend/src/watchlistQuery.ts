@@ -49,11 +49,14 @@ export const TMDB_FILTERS: Record<TmdbStatus, string> = {
   matched: 'Matched',
 }
 export type TmdbFilter = 'all' | TmdbStatus
+/** The year films were added in, or all years. */
+export type AddedFilter = 'all' | number
 
 export interface WatchlistView {
   q: string
   watched: WatchedFilter
   tmdb: TmdbFilter
+  added: AddedFilter
   sort: SortKey
   page: number
 }
@@ -67,12 +70,14 @@ const first = (value: LocationQuery[string] | undefined) =>
 export function fromQuery(query: LocationQuery): WatchlistView {
   const watched = first(query.watched)
   const tmdb = first(query.tmdb)
+  const added = Number(first(query.added))
   const sort = first(query.sort)
   const page = Number(first(query.page))
   return {
     q: first(query.q) ?? '',
     watched: watched === 'false' || watched === 'true' ? watched : 'all',
     tmdb: Object.prototype.hasOwnProperty.call(TMDB_FILTERS, tmdb) ? (tmdb as TmdbStatus) : 'all',
+    added: Number.isInteger(added) && added >= 1970 && added <= 2100 ? added : 'all',
     sort: Object.prototype.hasOwnProperty.call(SORTS, sort) ? (sort as SortKey) : 'added-desc',
     page: Number.isInteger(page) && page >= 1 ? page : 1,
   }
@@ -84,6 +89,7 @@ export function toQuery(view: WatchlistView): LocationQueryRaw {
     q: view.q.trim() || undefined,
     watched: view.watched === 'all' ? undefined : view.watched,
     tmdb: view.tmdb === 'all' ? undefined : view.tmdb,
+    added: view.added === 'all' ? undefined : String(view.added),
     sort: view.sort === 'added-desc' ? undefined : view.sort,
     page: view.page === 1 ? undefined : String(view.page),
   }
@@ -95,6 +101,7 @@ export function toListParams(view: WatchlistView): ListParams {
     q: view.q.trim() || undefined,
     watched: view.watched,
     tmdbStatus: view.tmdb === 'all' ? undefined : view.tmdb,
+    addedYear: view.added === 'all' ? undefined : view.added,
     sort,
     order,
     page: view.page,

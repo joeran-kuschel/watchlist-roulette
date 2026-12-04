@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  addedYearsQuerySchema,
   filmCreateSchema,
   filmPatchSchema,
   listQuerySchema,
@@ -31,6 +32,32 @@ describe('listQuerySchema', () => {
 describe('randomQuerySchema', () => {
   it('upper-cases the country code', () => {
     expect(randomQuerySchema.parse({ country: 'us' }).country).toBe('US')
+  })
+})
+
+describe('addedYear and addedYearsQuerySchema', () => {
+  it.each([listQuerySchema, randomQuerySchema])(
+    'accepts the boundary years as numbers',
+    (schema) => {
+      expect(schema.parse({ addedYear: '1970' }).addedYear).toBe(1970)
+      expect(schema.parse({ addedYear: '2100' }).addedYear).toBe(2100)
+      expect(schema.parse({}).addedYear).toBeUndefined()
+    },
+  )
+
+  it.each([listQuerySchema, randomQuerySchema])(
+    'rejects years out of range or not whole',
+    (schema) => {
+      for (const addedYear of ['1969', '2101', '2021.5', 'abc', '-1']) {
+        expect(schema.safeParse({ addedYear }).success).toBe(false)
+      }
+    },
+  )
+
+  it('defaults watched to all for the years and rejects other values', () => {
+    expect(addedYearsQuerySchema.parse({})).toEqual({ watched: 'all' })
+    expect(addedYearsQuerySchema.parse({ watched: 'false' })).toEqual({ watched: 'false' })
+    expect(addedYearsQuerySchema.safeParse({ watched: 'maybe' }).success).toBe(false)
   })
 })
 

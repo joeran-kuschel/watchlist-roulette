@@ -80,6 +80,10 @@ const json = (method: string, payload: unknown): RequestInit => ({
 
 export const listFilms = (params: ListParams = {}) => request<FilmPage>(`/films${toQuery(params)}`)
 
+/** The years in which films were added, newest first. */
+export const getAddedYears = (watched: 'all' | 'true' | 'false' = 'all') =>
+  request<{ years: number[] }>(`/films/added-years${toQuery({ watched })}`)
+
 export const getFilm = (id: number) => request<Film>(`/films/${id}`)
 
 export const randomFilm = (params: RandomParams = {}) =>

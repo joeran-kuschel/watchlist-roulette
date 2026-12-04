@@ -40,6 +40,7 @@ export interface ListParams {
   q?: string
   watched?: 'true' | 'false' | 'all'
   tmdbStatus?: TmdbStatus
+  addedYear?: number
   sort?: 'added_at' | 'release_year' | 'title'
   order?: 'asc' | 'desc'
   page?: number
@@ -52,6 +53,7 @@ export interface RandomParams {
   genre?: number
   country?: string
   maxRuntime?: number
+  addedYear?: number
 }
 
 export interface FilmInput {

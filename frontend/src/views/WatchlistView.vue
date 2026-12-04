@@ -8,6 +8,7 @@ import IconButton from '../components/IconButton.vue'
 import PageNav from '../components/PageNav.vue'
 import TmdbCheckPanel from '../components/TmdbCheckPanel.vue'
 import TmdbOffNotice from '../components/TmdbOffNotice.vue'
+import { useAddedYears } from '../addedYears'
 import { formatDate, needsMatch, tmdbBadge } from '../format'
 import { useMediaQuery } from '../media'
 import { useTmdbStore } from '../stores/tmdb'
@@ -35,8 +36,12 @@ const form = reactive({
   q: '',
   watched: view.value.watched,
   tmdb: view.value.tmdb,
+  added: view.value.added,
   sort: view.value.sort,
 })
+const addedYears = useAddedYears('all', () =>
+  typeof view.value.added === 'number' ? view.value.added : null,
+)
 
 watch(
   () => route.query,
@@ -45,6 +50,7 @@ watch(
       q: view.value.q,
       watched: view.value.watched,
       tmdb: view.value.tmdb,
+      added: view.value.added,
       sort: view.value.sort,
     })
     store.rememberList(route.query)
@@ -103,7 +109,11 @@ const rangeText = computed(() => {
   return `Showing ${start}–${end} of ${store.total}`
 })
 const isFiltered = computed(
-  () => view.value.q !== '' || view.value.watched !== 'all' || view.value.tmdb !== 'all',
+  () =>
+    view.value.q !== '' ||
+    view.value.watched !== 'all' ||
+    view.value.tmdb !== 'all' ||
+    view.value.added !== 'all',
 )
 
 // A live region that already holds text when it appears is often not read out, so its text is set a tick later
@@ -157,6 +167,12 @@ onBeforeUnmount(() => (store.notice = ''))
           <option value="all">All films</option>
           <option value="false">Unwatched</option>
           <option value="true">Watched</option>
+        </select>
+      </FormField>
+      <FormField id="added" label="Year added" v-slot="{ attrs }">
+        <select v-bind="attrs" v-model="form.added" class="input" @change="apply">
+          <option value="all">Any year</option>
+          <option v-for="year in addedYears" :key="year" :value="year">{{ year }}</option>
         </select>
       </FormField>
       <FormField id="tmdb" label="TMDB status" v-slot="{ attrs }">

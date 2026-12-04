@@ -4,6 +4,7 @@ import * as films from '../models/film.js'
 import type { Enricher } from '../tmdb/enricher.js'
 import type { PosterFetcher } from '../tmdb/poster.js'
 import {
+  addedYearsQuerySchema,
   filmCreateSchema,
   filmPatchSchema,
   idParamSchema,
@@ -21,6 +22,10 @@ export const list = async (req: Request, res: Response) => {
 
 export const random = async (req: Request, res: Response) => {
   res.json(await films.randomFilm(randomQuerySchema.parse(req.query)))
+}
+
+export const addedYears = async (req: Request, res: Response) => {
+  res.json({ years: await films.addedYears(addedYearsQuerySchema.parse(req.query)) })
 }
 
 export const get = async (req: Request, res: Response) => {

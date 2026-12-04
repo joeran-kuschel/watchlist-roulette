@@ -13,6 +13,7 @@ vi.mock('../../api', async (importOriginal) => ({
   getFilm: vi.fn<typeof import('../../api').getFilm>(),
   startTmdbCheck: vi.fn<typeof import('../../api').startTmdbCheck>(),
   getTmdbCheck: vi.fn<typeof import('../../api').getTmdbCheck>(),
+  getAddedYears: vi.fn<typeof import('../../api').getAddedYears>(),
 }))
 const mocked = vi.mocked(api)
 
@@ -48,6 +49,7 @@ const listing = (items = films, total = items.length, page = 1) => ({
 beforeEach(() => {
   vi.resetAllMocks()
   mocked.listFilms.mockResolvedValue(listing())
+  mocked.getAddedYears.mockResolvedValue({ years: [2022, 2020] })
   mocked.getTmdbCheck.mockResolvedValue({
     enabled: true,
     running: false,
@@ -567,6 +569,69 @@ describe('WatchlistView TMDB status filter', () => {
     const { wrapper } = await mountWithApp(WatchlistView, '/watchlist?tmdb=ambiguous')
     expect(wrapper.find('#tmdb').exists()).toBe(true)
     await expectNoA11yViolations(wrapper.element)
+  })
+})
+
+describe('WatchlistView year added filter', () => {
+  const options = (wrapper: {
+    findAll: (selector: string) => { attributes: (n: string) => unknown; text: () => string }[]
+  }) => wrapper.findAll('#added option').map((o) => [o.attributes('value'), o.text()])
+
+  it('offers a labelled select with any year and the years that have films', async () => {
+    const { wrapper } = await mountWithApp(WatchlistView, '/watchlist')
+    expect(wrapper.get('label[for="added"]').text()).toBe('Year added')
+    expect(mocked.getAddedYears).toHaveBeenCalledWith('all')
+    expect(options(wrapper)).toEqual([
+      ['all', 'Any year'],
+      ['2022', '2022'],
+      ['2020', '2020'],
+    ])
+    expect((wrapper.get('#added').element as HTMLSelectElement).value).toBe('all')
+    await expectNoA11yViolations(wrapper.element)
+  })
+
+  it('puts the year into the URL, reloads with addedYear and goes back to page 1', async () => {
+    const { wrapper, router } = await mountWithApp(WatchlistView, '/watchlist?watched=false&page=2')
+    await wrapper.get('#added').setValue(2022)
+    await flushPromises()
+    expect(router.currentRoute.value.query).toEqual({ watched: 'false', added: '2022' })
+    expect(mocked.listFilms).toHaveBeenLastCalledWith(
+      expect.objectContaining({ watched: 'false', addedYear: 2022, page: 1 }),
+    )
+  })
+
+  it('shows the year of the URL and sends it to the API', async () => {
+    const { wrapper } = await mountWithApp(WatchlistView, '/watchlist?added=2020')
+    expect((wrapper.get('#added').element as HTMLSelectElement).value).toBe('2020')
+    expect(mocked.listFilms).toHaveBeenLastCalledWith(expect.objectContaining({ addedYear: 2020 }))
+  })
+
+  it('keeps a year of the URL that has no films in the choices', async () => {
+    const { wrapper } = await mountWithApp(WatchlistView, '/watchlist?added=2019')
+    expect(options(wrapper)).toContainEqual(['2019', '2019'])
+    expect((wrapper.get('#added').element as HTMLSelectElement).value).toBe('2019')
+  })
+
+  it('ignores a year outside the range in the URL', async () => {
+    const { wrapper } = await mountWithApp(WatchlistView, '/watchlist?added=1800')
+    expect((wrapper.get('#added').element as HTMLSelectElement).value).toBe('all')
+    expect(mocked.listFilms).toHaveBeenLastCalledWith(
+      expect.objectContaining({ addedYear: undefined }),
+    )
+  })
+
+  it('goes back to any year', async () => {
+    const { wrapper, router } = await mountWithApp(WatchlistView, '/watchlist?added=2022')
+    await wrapper.get('#added').setValue('all')
+    await flushPromises()
+    expect(router.currentRoute.value.query).toEqual({})
+  })
+
+  it('still works when the years cannot be loaded', async () => {
+    mocked.getAddedYears.mockRejectedValue(new api.ApiError(0, 'The server could not be reached'))
+    const { wrapper } = await mountWithApp(WatchlistView, '/watchlist')
+    expect(options(wrapper)).toEqual([['all', 'Any year']])
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
   })
 })
 

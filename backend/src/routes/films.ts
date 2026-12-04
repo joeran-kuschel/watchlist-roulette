@@ -17,6 +17,7 @@ export function filmRoutes(enricher: Enricher, fetchPoster: PosterFetcher): Rout
   router.post('/films', films.create)
   router.post('/films/import', upload.single('file'), importFilms(enricher))
   router.get('/films/random', films.random)
+  router.get('/films/added-years', films.addedYears)
   router.get('/films/:id', films.get)
   router.get('/films/:id/poster', films.poster(fetchPoster))
   router.patch('/films/:id', films.update(enricher))

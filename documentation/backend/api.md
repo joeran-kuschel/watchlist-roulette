@@ -35,7 +35,7 @@ Errors have the form `{ "error": "message" }`; validation errors (`400`) add `is
 
 ## `GET /api/films`
 
-Query parameters, all optional: `q` (title contains, case-insensitive), `watched` (`true`, `false`, `all`; default `all`), `genre` (TMDB genre id), `tmdbStatus`, `sort` (`added_at`, `release_year`, `title`; default `added_at`), `order` (`asc`, `desc`; default `desc`), `page` (default 1), `pageSize` (default 50, max 200). Films without a value sort last.
+Query parameters, all optional: `q` (title contains, case-insensitive), `watched` (`true`, `false`, `all`; default `all`), `genre` (TMDB genre id), `tmdbStatus`, `addedYear` (the year the film was added to the watchlist, 1970 to 2100), `sort` (`added_at`, `release_year`, `title`; default `added_at`), `order` (`asc`, `desc`; default `desc`), `page` (default 1), `pageSize` (default 50, max 200). Films without a value sort last.
 
 Answer: `{ items, total, page, pageSize }`.
 
@@ -49,9 +49,13 @@ Any of: `title`, `releaseYear` (or `null`), `letterboxdUrl` (or `null`), `addedA
 
 Setting `tmdbId` puts the film back to `pending` and starts a TMDB run that loads this id's data. Without `tmdbMediaType` the id is a movie's, also for a film that was a TV show before. `409` if another film already has that id for that media type; the same number as a movie and as a show can both be on the list.
 
+## `GET /api/films/added-years`
+
+The years in which films were added to the watchlist, newest first, each once: `{ "years": [2024, 2021] }`. Only years from 1970 to 2100 are listed, the range `addedYear` accepts. Optional `watched` (`true`, `false`, `all`; default `all`) counts only watched or unwatched films, the same way as in `GET /api/films`. It feeds the "Year added" lists of the watchlist and the roulette. An invalid `watched` answers `400`.
+
 ## `GET /api/films/random`
 
-Query parameters, all optional: `yearFrom`, `yearTo`, `genre`, `country` (ISO code, e.g. `US`), `maxRuntime` (minutes). Only unwatched films are drawn; films without the filtered data (for example no runtime yet) are left out when that filter is set. Answers `404` with a message when nothing matches.
+Query parameters, all optional: `yearFrom`, `yearTo`, `genre`, `country` (ISO code, e.g. `US`), `maxRuntime` (minutes), `addedYear` (the year the film was added to the watchlist, 1970 to 2100). Only unwatched films are drawn; films without the filtered data (for example no runtime yet) are left out when that filter is set. Answers `404` with a message when nothing matches.
 
 ## Limits and protection
 

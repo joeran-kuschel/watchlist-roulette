@@ -17,6 +17,7 @@ async function stubApi(page: Page) {
       route.fulfill({ contentType: 'application/json', body: JSON.stringify(body) })
 
     if (path === '/films/random') return json(bigBuckBunny)
+    if (path === '/films/added-years') return json({ years: [2024, 2022, 2020] })
     if (path === '/films/import') {
       return json({
         source: 'letterboxd',

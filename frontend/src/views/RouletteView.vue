@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref } from 'vue'
+import { useAddedYears } from '../addedYears'
 import AppIcon from '../components/AppIcon.vue'
 import FilmCard from '../components/FilmCard.vue'
 import ErrorAlert from '../components/ErrorAlert.vue'
@@ -19,6 +20,10 @@ import { useRouletteStore } from '../stores/roulette'
 const store = useRouletteStore()
 const filters = store.filters
 const errors = ref<RouletteFilterErrors>({})
+// Unwatched films only, because only those can be picked
+const addedYears = useAddedYears('false', () =>
+  filters.addedYear === '' ? null : Number(filters.addedYear),
+)
 const form = ref<HTMLFormElement | null>(null)
 
 // Side by side with the result, the filters are always shown. Stacked above it (same breakpoint
@@ -116,6 +121,14 @@ const isWatched = computed(() => store.film?.watchedAt != null)
               <option value="">Any genre</option>
               <option v-for="genre in GENRES" :key="genre.id" :value="String(genre.id)">
                 {{ genre.name }}
+              </option>
+            </select>
+          </FormField>
+          <FormField id="added-year" label="Year added" class="roulette__wide" v-slot="{ attrs }">
+            <select v-bind="attrs" v-model="filters.addedYear" class="input">
+              <option value="">Any year</option>
+              <option v-for="year in addedYears" :key="year" :value="String(year)">
+                {{ year }}
               </option>
             </select>
           </FormField>
