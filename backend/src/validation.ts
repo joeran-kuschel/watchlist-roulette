@@ -50,6 +50,12 @@ export const filmPatchSchema = z
 
 const int = z.coerce.number().int()
 
+/** The year a film was added to the watchlist. */
+/** The years the `addedYear` filter accepts; the list of added years offers no others */
+export const ADDED_YEAR_MIN = 1970
+export const ADDED_YEAR_MAX = 2100
+const addedYear = int.min(ADDED_YEAR_MIN).max(ADDED_YEAR_MAX)
+
 export const syncBodySchema = z.object({ includeUnmatched: z.boolean().default(false) })
 
 export const idParamSchema = z.object({ id: int.positive().max(Number.MAX_SAFE_INTEGER) })
@@ -59,6 +65,7 @@ export const listQuerySchema = z.object({
   watched: z.enum(['true', 'false', 'all']).default('all'),
   genre: int.max(INT4_MAX).optional(),
   tmdbStatus: z.enum(['pending', 'matched', 'ambiguous', 'not_found', 'error']).optional(),
+  addedYear: addedYear.optional(),
   sort: z.enum(['added_at', 'release_year', 'title']).default('added_at'),
   order: z.enum(['asc', 'desc']).default('desc'),
   page: int.min(1).max(1_000_000).default(1),
@@ -75,9 +82,15 @@ export const randomQuerySchema = z.object({
     .transform((value) => value.toUpperCase())
     .optional(),
   maxRuntime: int.positive().max(INT2_MAX).optional(),
+  addedYear: addedYear.optional(),
+})
+
+export const addedYearsQuerySchema = z.object({
+  watched: z.enum(['true', 'false', 'all']).default('all'),
 })
 
 export type FilmCreate = z.infer<typeof filmCreateSchema>
 export type FilmPatch = z.infer<typeof filmPatchSchema>
 export type ListQuery = z.infer<typeof listQuerySchema>
+export type AddedYearsQuery = z.infer<typeof addedYearsQuerySchema>
 export type RandomQuery = z.infer<typeof randomQuerySchema>

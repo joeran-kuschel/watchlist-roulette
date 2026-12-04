@@ -7,6 +7,7 @@ export interface RouletteFilterInput {
   genre: string
   country: string
   maxRuntime: string
+  addedYear: string
 }
 
 export type RouletteFilterErrors = Partial<Record<keyof RouletteFilterInput, string>>
@@ -17,6 +18,7 @@ export const emptyFilters = (): RouletteFilterInput => ({
   genre: '',
   country: '',
   maxRuntime: '',
+  addedYear: '',
 })
 
 /** How many filter fields have a value, for the collapsed filter panel. */
@@ -61,6 +63,7 @@ export function parseRouletteFilters(input: RouletteFilterInput) {
     if (runtime.value !== undefined) params.maxRuntime = runtime.value
     if (country !== '') params.country = country.toUpperCase()
     if (input.genre !== '') params.genre = Number(input.genre)
+    if (text(input.addedYear) !== '') params.addedYear = Number(input.addedYear)
   }
   return { params, errors }
 }

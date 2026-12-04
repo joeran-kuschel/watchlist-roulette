@@ -12,10 +12,14 @@ vi.mock('../../api', async (importOriginal) => ({
   randomFilm: vi.fn<typeof import('../../api').randomFilm>(),
   updateFilm: vi.fn<typeof import('../../api').updateFilm>(),
   getFilm: vi.fn<typeof import('../../api').getFilm>(),
+  getAddedYears: vi.fn<typeof import('../../api').getAddedYears>(),
 }))
 const mocked = vi.mocked(api)
 
-beforeEach(() => vi.resetAllMocks())
+beforeEach(() => {
+  vi.resetAllMocks()
+  mocked.getAddedYears.mockResolvedValue({ years: [2022, 2020] })
+})
 afterEach(() => {
   document.body.innerHTML = ''
   vi.unstubAllGlobals()
@@ -518,6 +522,50 @@ describe('RouletteView: edge cases', () => {
     mocked.randomFilm.mockResolvedValue(makeFilm())
     const { wrapper } = await mountWithApp(RouletteView)
     expect(wrapper.get('details').element.open).toBe(true)
+  })
+})
+
+describe('RouletteView: year added', () => {
+  it('offers a labelled select with any year and the years of unwatched films', async () => {
+    mocked.randomFilm.mockResolvedValue(makeFilm())
+    const { wrapper } = await mountWithApp(RouletteView)
+    expect(wrapper.get('label[for="added-year"]').text()).toBe('Year added')
+    expect(mocked.getAddedYears).toHaveBeenCalledWith('false')
+    expect(
+      wrapper.findAll('#added-year option').map((o) => [o.attributes('value'), o.text()]),
+    ).toEqual([
+      ['', 'Any year'],
+      ['2022', '2022'],
+      ['2020', '2020'],
+    ])
+    await expectNoA11yViolations(wrapper.element)
+  })
+
+  it('spins with the chosen year and clears it with the other filters', async () => {
+    mocked.randomFilm.mockResolvedValue(makeFilm())
+    const { wrapper } = await mountWithApp(RouletteView)
+    await wrapper.get('#added-year').setValue('2020')
+    await wrapper.get('button[aria-label="Spin again"]').trigger('click')
+    await flushPromises()
+    expect(mocked.randomFilm).toHaveBeenLastCalledWith({ addedYear: 2020 })
+    await wrapper.get('button[aria-label="Clear filters"]').trigger('click')
+    expect((wrapper.get('#added-year').element as HTMLSelectElement).value).toBe('')
+  })
+
+  it('does not spin on its own when the year changes', async () => {
+    mocked.randomFilm.mockResolvedValue(makeFilm())
+    const { wrapper } = await mountWithApp(RouletteView)
+    mocked.randomFilm.mockClear()
+    await wrapper.get('#added-year').setValue('2022')
+    expect(mocked.randomFilm).not.toHaveBeenCalled()
+  })
+
+  it('still works when the years cannot be loaded', async () => {
+    mocked.getAddedYears.mockRejectedValue(new api.ApiError(0, 'The server could not be reached'))
+    mocked.randomFilm.mockResolvedValue(makeFilm())
+    const { wrapper } = await mountWithApp(RouletteView)
+    expect(wrapper.findAll('#added-year option').map((o) => o.text())).toEqual(['Any year'])
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
   })
 })
 

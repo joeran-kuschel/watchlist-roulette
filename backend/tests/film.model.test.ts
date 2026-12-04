@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import type { Pool } from 'pg'
 import { createTestPool } from './helpers/testDb.js'
 import {
+  addedYears,
   createFilm,
   deleteFilm,
   getFilm,
@@ -224,5 +225,68 @@ describe('randomFilm', () => {
     expect((await randomFilm({ genre: 18, maxRuntime: 100 }, () => 0)).id).toBe(short.id)
     expect((await randomFilm({ country: 'US' }, () => 0)).id).toBe(long.id)
     await expect(randomFilm({ country: 'JP' })).rejects.toMatchObject({ status: 404 })
+  })
+})
+
+describe('the year a film was added', () => {
+  const seed = async () => {
+    await createFilm({ title: 'Old', addedAt: '2020-12-31' })
+    await createFilm({ title: 'First', addedAt: '2021-01-01' })
+    await createFilm({ title: 'Last', addedAt: '2021-12-31' })
+    await createFilm({ title: 'New', addedAt: '2022-01-01' })
+  }
+
+  it('lists only the films added in that year, including its first and last day', async () => {
+    await seed()
+    const result = await list({ addedYear: 2021, sort: 'title', order: 'asc' })
+    expect(result.items.map((f) => f.title)).toEqual(['First', 'Last'])
+    expect(result.total).toBe(2)
+  })
+
+  it('finds nothing for a year without films', async () => {
+    await seed()
+    expect(await list({ addedYear: 2019 })).toMatchObject({ items: [], total: 0 })
+  })
+
+  it('combines with the other list filters', async () => {
+    await seed()
+    const first = (await list({ q: 'first' })).items[0]!
+    await updateFilm(first.id, { watched: true })
+    expect((await list({ addedYear: 2021, watched: 'false' })).items.map((f) => f.title)).toEqual([
+      'Last',
+    ])
+  })
+
+  it('limits the random pick to that year', async () => {
+    await seed()
+    const picked = await randomFilm({ addedYear: 2022 }, () => 0.99)
+    expect(picked.title).toBe('New')
+    await expect(randomFilm({ addedYear: 2019 })).rejects.toMatchObject({ status: 404 })
+  })
+
+  it('lists the years, newest first and each once', async () => {
+    await seed()
+    expect(await addedYears({ watched: 'all' })).toEqual([2022, 2021, 2020])
+  })
+
+  it('lists only the years of unwatched or watched films when asked', async () => {
+    await seed()
+    for (const title of ['Old', 'New']) {
+      const film = (await list({ q: title })).items[0]!
+      await updateFilm(film.id, { watched: true })
+    }
+    expect(await addedYears({ watched: 'false' })).toEqual([2021])
+    expect(await addedYears({ watched: 'true' })).toEqual([2022, 2020])
+  })
+
+  it('leaves out years the filter would refuse', async () => {
+    await createFilm({ title: 'Ancient', addedAt: '1965-05-01' })
+    await createFilm({ title: 'Far future', addedAt: '2150-01-01' })
+    await createFilm({ title: 'Normal', addedAt: '2022-03-01' })
+    expect(await addedYears({ watched: 'all' })).toEqual([2022])
+  })
+
+  it('lists no years for an empty watchlist', async () => {
+    expect(await addedYears({ watched: 'all' })).toEqual([])
   })
 })

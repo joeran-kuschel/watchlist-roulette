@@ -51,6 +51,13 @@ describe('parseRouletteFilters', () => {
     expect(hasFilters(params)).toBe(false)
   })
 
+  it('sends the year added as a number and counts it as an active filter', () => {
+    const filled = input({ addedYear: '2021' })
+    expect(parseRouletteFilters(filled).params).toEqual({ addedYear: 2021 })
+    expect(countActiveFilters(filled)).toBe(1)
+    expect(countActiveFilters(emptyFilters())).toBe(0)
+  })
+
   it('converts the values and upper-cases the country', () => {
     const { params } = parseRouletteFilters(
       input({ yearFrom: '1990', yearTo: '1999', genre: '18', country: 'jp', maxRuntime: '90' }),
@@ -194,6 +201,7 @@ describe('watchlist query', () => {
       q: '',
       watched: 'all',
       tmdb: 'all',
+      added: 'all',
       sort: 'added-desc',
       page: 1,
     })
@@ -201,6 +209,7 @@ describe('watchlist query', () => {
       q: '',
       watched: 'all',
       tmdb: 'all',
+      added: 'all',
       sort: 'added-desc',
       page: 1,
     })
@@ -215,7 +224,14 @@ describe('watchlist query', () => {
 
   it('sends no TMDB status to the API when all are shown', () => {
     expect(
-      toListParams({ q: '', watched: 'all', tmdb: 'all', sort: 'added-desc', page: 1 }).tmdbStatus,
+      toListParams({
+        q: '',
+        watched: 'all',
+        tmdb: 'all',
+        added: 'all',
+        sort: 'added-desc',
+        page: 1,
+      }).tmdbStatus,
     ).toBeUndefined()
   })
 
@@ -225,6 +241,7 @@ describe('watchlist query', () => {
         q: ['a', 'b'],
         watched: 'false',
         tmdb: ['not_found', 'error'],
+        added: ['2021', '2022'],
         sort: 'year-asc',
         page: '3',
       }),
@@ -232,25 +249,37 @@ describe('watchlist query', () => {
       q: 'a',
       watched: 'false',
       tmdb: 'not_found',
+      added: 2021,
       sort: 'year-asc',
       page: 3,
     })
   })
 
   it('writes only non-default values to the URL', () => {
-    expect(toQuery({ q: ' ', watched: 'all', tmdb: 'all', sort: 'added-desc', page: 1 })).toEqual({
+    expect(
+      toQuery({ q: ' ', watched: 'all', tmdb: 'all', added: 'all', sort: 'added-desc', page: 1 }),
+    ).toEqual({
       q: undefined,
       watched: undefined,
       tmdb: undefined,
+      added: undefined,
       sort: undefined,
       page: undefined,
     })
     expect(
-      toQuery({ q: 'joy', watched: 'true', tmdb: 'ambiguous', sort: 'title', page: 2 }),
+      toQuery({
+        q: 'joy',
+        watched: 'true',
+        tmdb: 'ambiguous',
+        added: 2021,
+        sort: 'title',
+        page: 2,
+      }),
     ).toEqual({
       q: 'joy',
       watched: 'true',
       tmdb: 'ambiguous',
+      added: '2021',
       sort: 'title',
       page: '2',
     })
@@ -258,11 +287,19 @@ describe('watchlist query', () => {
 
   it('translates the sort choice for the API', () => {
     expect(
-      toListParams({ q: 'joy', watched: 'false', tmdb: 'pending', sort: 'year-desc', page: 2 }),
+      toListParams({
+        q: 'joy',
+        watched: 'false',
+        tmdb: 'pending',
+        added: 2021,
+        sort: 'year-desc',
+        page: 2,
+      }),
     ).toEqual({
       q: 'joy',
       watched: 'false',
       tmdbStatus: 'pending',
+      addedYear: 2021,
       sort: 'release_year',
       order: 'desc',
       page: 2,
@@ -481,22 +518,53 @@ describe('watchlist query: edge cases', () => {
     },
   )
   it('trims the search before writing it to the URL and the API', () => {
-    const view = { q: '  joy ', watched: 'all', tmdb: 'all', sort: 'added-desc', page: 1 } as const
+    const view = {
+      q: '  joy ',
+      watched: 'all',
+      tmdb: 'all',
+      added: 'all',
+      sort: 'added-desc',
+      page: 1,
+    } as const
     expect(toQuery(view).q).toBe('joy')
     expect(toListParams(view).q).toBe('joy')
   })
   it('round-trips every sort option through the URL', () => {
     for (const sort of ['added-desc', 'added-asc', 'year-desc', 'year-asc', 'title'] as const) {
-      const view = { q: 'x', watched: 'true', tmdb: 'matched', sort, page: 4 } as const
+      const view = { q: 'x', watched: 'true', tmdb: 'matched', added: 2021, sort, page: 4 } as const
       expect(fromQuery(toQuery(view) as never)).toEqual(view)
     }
   })
   it('maps each sort to a column and direction', () => {
     const params = (sort: Parameters<typeof toListParams>[0]['sort']) =>
-      toListParams({ q: '', watched: 'all', tmdb: 'all', sort, page: 1 })
+      toListParams({ q: '', watched: 'all', tmdb: 'all', added: 'all', sort, page: 1 })
     expect(params('added-asc')).toMatchObject({ sort: 'added_at', order: 'asc' })
     expect(params('year-asc')).toMatchObject({ sort: 'release_year', order: 'asc' })
     expect(params('title')).toMatchObject({ sort: 'title', order: 'asc' })
+  })
+})
+
+describe('watchlist query: year added', () => {
+  it.each([
+    ['2021', 2021],
+    ['1970', 1970],
+    ['2100', 2100],
+    ['1969', 'all'],
+    ['2101', 'all'],
+    ['2021.5', 'all'],
+    ['abc', 'all'],
+    ['', 'all'],
+  ])('reads added=%j as %j', (added, expected) => {
+    expect(fromQuery({ added }).added).toBe(expected)
+  })
+  it('writes the year to the URL and sends it to the API as addedYear', () => {
+    const view = fromQuery({ added: '2021' })
+    expect(toQuery(view).added).toBe('2021')
+    expect(toListParams(view).addedYear).toBe(2021)
+  })
+  it('sends no addedYear for any year', () => {
+    expect(toListParams(fromQuery({})).addedYear).toBeUndefined()
+    expect(toQuery(fromQuery({})).added).toBeUndefined()
   })
 })
 

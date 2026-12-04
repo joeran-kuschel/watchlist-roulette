@@ -6,7 +6,7 @@ Route `/watchlist`. All films in a table. Code: `views/WatchlistView.vue`, `stor
 
 ## What the user does
 
-- **Search** by title (Enter or the Search button), **Show** all/unwatched/watched, **TMDB status**, sort by date added, release year or title. Changing a select applies at once. Sorting is done with the column headers on wide screens and with the **Sort by** list on narrow ones (see [Sorting](#sorting)).
+- **Search** by title (Enter or the Search button), **Show** all/unwatched/watched, **Year added**, **TMDB status**, sort by date added, release year or title. Changing a select applies at once. Sorting is done with the column headers on wide screens and with the **Sort by** list on narrow ones (see [Sorting](#sorting)).
 - Per film, as icon buttons: mark watched/unwatched, edit ([film form](film-form.md)), and for films with a TMDB problem **Choose match** ([TMDB match](tmdb-match.md)).
 - **Add film** (plus button) opens the [film form](film-form.md).
 - 50 films per page, with Previous/Next below the table, and above it too when there is more than one page (see [Pagination](#pagination)).
@@ -14,11 +14,13 @@ Route `/watchlist`. All films in a table. Code: `views/WatchlistView.vue`, `stor
 
 ## State in the URL
 
-The screen's state lives in the query string, so a search can be bookmarked and the back button works: `?q=…&watched=false&tmdb=ambiguous&sort=year-asc&page=2`. Only non-default values are written. `watchlistQuery.ts` reads and writes it; unknown values fall back to the defaults.
+The screen's state lives in the query string, so a search can be bookmarked and the back button works: `?q=…&watched=false&added=2021&tmdb=ambiguous&sort=year-asc&page=2`. Only non-default values are written. `watchlistQuery.ts` reads and writes it; unknown values fall back to the defaults.
 
 ### Coming back from a film
 
 Whenever the watchlist's query changes, `WatchlistView.vue` hands it to the watchlist store (`rememberList`). The store's `listLocation` getter (`/watchlist` plus that query) is what every "back to the list" link and redirect uses: **← Back to watchlist** and **Cancel** on the [details](film-details.md), [add and edit](film-form.md) and [TMDB match](tmdb-match.md) pages, and the redirect after saving, adding, deleting or matching. So search, filters, sort and page are still there after opening a film. **Reset search** empties the remembered query. Marking a film as watched does not change the URL, so the list stays as it was. The query is kept in memory only: after a reload of the page, or when a film page is opened directly, the way back leads to the plain `/watchlist`. It is not copied into the film page addresses, and the browser's back button works as before.
+
+Year added (`added`): the year a film was put on the watchlist (its date added), as a list with **Any year** (the default) and the years that have films, newest first, loaded from `GET /api/films/added-years` when the screen opens (`addedYears.ts`). One year at a time; the value is sent as the backend's `addedYear`, and choosing a year goes back to page 1. A year in the URL that is not in the list (for example a film was deleted, or the link is old) stays in the list as chosen, so the filter does not change by itself. A year outside 1970 to 2100 or anything that is not a number in the URL is ignored. If the years cannot be loaded, the list holds only **Any year** and nothing else is shown: the rest of the screen works. A set year counts as an active filter ("No films match your search", **Reset search**).
 
 TMDB status choices (`tmdb`): `pending` (Pending), `ambiguous` (Needs review), `not_found` (Not found), `error` (Lookup failed), `matched` (Matched); the default is any status. One status at a time. The names are short versions of the badge texts in the table (the badges are defined in `WatchlistView.vue`, the filter names in `watchlistQuery.ts`), and the value is sent as the backend's `tmdbStatus`. An unknown value in the URL is ignored. Use it to find films that need attention, for example **Needs review**, then **Choose match**.
 

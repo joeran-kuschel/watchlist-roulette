@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import pg from 'pg'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setPool } from '../src/config/database.js'
-import { createFilm, getFilm, listFilms } from '../src/models/film.js'
+import { addedYears, createFilm, getFilm, listFilms, randomFilm } from '../src/models/film.js'
 import { createEnricher } from '../src/tmdb/enricher.js'
 import { HEADER, testApp } from './helpers/app.js'
 
@@ -39,6 +39,20 @@ describe.skipIf(!url)('real PostgreSQL', () => {
     expect(await search('%')).toEqual(['100% Gamma_x'])
     expect(await search('_x')).toEqual(['100% Gamma_x'])
     expect(await search('a_p')).toEqual([])
+  })
+
+  it('filters by the year added and lists the years', async () => {
+    await createFilm({ title: 'Old', addedAt: '2020-12-31' })
+    await createFilm({ title: 'First', addedAt: '2021-01-01' })
+    await createFilm({ title: 'Last', addedAt: '2021-12-31' })
+    await createFilm({ title: 'New', addedAt: '2022-01-01' })
+    const page = { watched: 'all', sort: 'title', order: 'asc', page: 1, pageSize: 50 } as const
+    const titles = async (addedYear: number) =>
+      (await listFilms({ ...page, addedYear })).items.map((f) => f.title)
+    expect(await titles(2021)).toEqual(['First', 'Last'])
+    expect(await titles(2019)).toEqual([])
+    expect((await randomFilm({ addedYear: 2022 })).title).toBe('New')
+    expect(await addedYears({ watched: 'all' })).toEqual([2022, 2021, 2020])
   })
 
   it('returns genres, dates and countries in their real types', async () => {

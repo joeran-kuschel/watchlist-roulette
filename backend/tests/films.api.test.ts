@@ -706,3 +706,48 @@ describe('body errors', () => {
     expect(res.status).toBe(415)
   })
 })
+
+describe('the year a film was added', () => {
+  const seed = async () => {
+    await add('Old', { addedAt: '2020-06-01' })
+    await add('Mid', { addedAt: '2021-06-01' })
+    await add('Mid two', { addedAt: '2021-07-01' })
+  }
+
+  it('filters the list with addedYear', async () => {
+    await seed()
+    const res = await testApp().get('/api/films?addedYear=2021')
+    expect(res.status).toBe(200)
+    expect(res.body.total).toBe(2)
+  })
+
+  it('limits the random pick with addedYear', async () => {
+    await seed()
+    const res = await testApp().get('/api/films/random?addedYear=2020')
+    expect(res.body.title).toBe('Old')
+    expect((await testApp().get('/api/films/random?addedYear=2019')).status).toBe(404)
+  })
+
+  it.each(['/api/films', '/api/films/random'])('%s rejects an invalid addedYear', async (path) => {
+    for (const value of ['abc', '1969', '2101', '2021.5']) {
+      expect((await testApp().get(`${path}?addedYear=${value}`)).status).toBe(400)
+    }
+  })
+
+  it('answers the years with GET /api/films/added-years', async () => {
+    await seed()
+    const res = await testApp().get('/api/films/added-years')
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual({ years: [2021, 2020] })
+  })
+
+  it('takes watched for the years and rejects other values', async () => {
+    await seed()
+    expect((await testApp().get('/api/films/added-years?watched=true')).body).toEqual({ years: [] })
+    expect((await testApp().get('/api/films/added-years?watched=maybe')).status).toBe(400)
+  })
+
+  it('is not mistaken for a film id', async () => {
+    expect((await testApp().get('/api/films/added-years')).status).not.toBe(400)
+  })
+})

@@ -1,7 +1,15 @@
 import { getPool, query, type Db } from '../config/database.js'
 import { dateOnly } from '../dates.js'
 import { notFound } from '../errors.js'
-import type { FilmCreate, FilmPatch, ListQuery, RandomQuery } from '../validation.js'
+import {
+  ADDED_YEAR_MAX,
+  ADDED_YEAR_MIN,
+  type AddedYearsQuery,
+  type FilmCreate,
+  type FilmPatch,
+  type ListQuery,
+  type RandomQuery,
+} from '../validation.js'
 
 interface FilmRow {
   id: string | number
@@ -135,6 +143,14 @@ class Where {
 
 const genreFilter = 'id IN (SELECT film_id FROM film_genres WHERE genre_id = ?)'
 
+/** Films added in the given year; a range, so an index on added_at stays usable. `year` is a validated integer. */
+const addedInYear = (where: Where, year: number) => {
+  const first = String(year).padStart(4, '0')
+  const next = String(year + 1).padStart(4, '0')
+  where.add('added_at >= ?', `${first}-01-01`)
+  where.add('added_at < ?', `${next}-01-01`)
+}
+
 export async function listFilms(filters: ListQuery, db: Db = getPool()) {
   const where = new Where()
   if (filters.q) where.add('title ILIKE ?', `%${escapeLike(filters.q)}%`)
@@ -142,6 +158,7 @@ export async function listFilms(filters: ListQuery, db: Db = getPool()) {
   if (filters.watched === 'false') where.add('watched_at IS NULL')
   if (filters.genre !== undefined) where.add(genreFilter, filters.genre)
   if (filters.tmdbStatus) where.add('tmdb_status = ?', filters.tmdbStatus)
+  if (filters.addedYear !== undefined) addedInYear(where, filters.addedYear)
 
   const [{ count } = { count: '0' }] = await query<{ count: string }>(
     `SELECT count(*) AS count FROM films ${where.sql}`,
@@ -163,6 +180,21 @@ export async function listFilms(filters: ListQuery, db: Db = getPool()) {
     page: filters.page,
     pageSize: filters.pageSize,
   }
+}
+
+/** The years in which films were added to the watchlist, newest first. Only years the `addedYear` filter accepts. */
+export async function addedYears(filters: AddedYearsQuery, db: Db = getPool()): Promise<number[]> {
+  const where = new Where()
+  where.add('added_at >= ?', `${ADDED_YEAR_MIN}-01-01`)
+  where.add('added_at < ?', `${ADDED_YEAR_MAX + 1}-01-01`)
+  if (filters.watched === 'true') where.add('watched_at IS NOT NULL')
+  if (filters.watched === 'false') where.add('watched_at IS NULL')
+  const rows = await query<{ year: string | number }>(
+    `SELECT DISTINCT EXTRACT(YEAR FROM added_at)::int AS year FROM films ${where.sql} ORDER BY year DESC`,
+    where.params,
+    db,
+  )
+  return rows.map((row) => Number(row.year))
 }
 
 export async function getFilm(id: number, db: Db = getPool()): Promise<Film> {
@@ -236,6 +268,7 @@ export async function randomFilm(
   if (filters.genre !== undefined) where.add(genreFilter, filters.genre)
   if (filters.country) where.add('? = ANY(countries)', filters.country)
   if (filters.maxRuntime !== undefined) where.add('runtime_minutes <= ?', filters.maxRuntime)
+  if (filters.addedYear !== undefined) addedInYear(where, filters.addedYear)
 
   const candidates = await query<{ id: string | number }>(
     `SELECT id FROM films ${where.sql} ORDER BY id`,

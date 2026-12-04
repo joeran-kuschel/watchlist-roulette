@@ -5,6 +5,7 @@ import {
   createFilm,
   deleteFilm,
   describeError,
+  getAddedYears,
   getFilm,
   getTmdbCheck,
   listFilms,
@@ -35,6 +36,31 @@ describe('api requests', () => {
     fetchMock.mockReturnValue(respond({ items: [], total: 0, page: 1, pageSize: 50 }))
     await listFilms({ tmdbStatus: 'not_found' })
     expect(fetchMock).toHaveBeenCalledWith('/api/films?tmdbStatus=not_found', undefined)
+  })
+
+  it('sends addedYear to the list and to the random pick', async () => {
+    fetchMock.mockImplementation(() => respond({ items: [], total: 0, page: 1, pageSize: 50 }))
+    await listFilms({ addedYear: 2021 })
+    expect(fetchMock).toHaveBeenLastCalledWith('/api/films?addedYear=2021', undefined)
+    await randomFilm({ addedYear: 2021 })
+    expect(fetchMock.mock.lastCall?.[0]).toBe('/api/films/random?addedYear=2021')
+  })
+
+  it('asks for the added years of all films by default', async () => {
+    fetchMock.mockReturnValue(respond({ years: [2022, 2020] }))
+    expect(await getAddedYears()).toEqual({ years: [2022, 2020] })
+    expect(fetchMock).toHaveBeenCalledWith('/api/films/added-years?watched=all', undefined)
+  })
+
+  it('asks for the added years of unwatched films', async () => {
+    fetchMock.mockReturnValue(respond({ years: [] }))
+    await getAddedYears('false')
+    expect(fetchMock).toHaveBeenCalledWith('/api/films/added-years?watched=false', undefined)
+  })
+
+  it('rejects with the backend status when the years cannot be loaded', async () => {
+    fetchMock.mockReturnValue(respond({ error: 'Boom' }, 500))
+    await expect(getAddedYears()).rejects.toMatchObject({ status: 500 })
   })
 
   it('sends no query string without parameters', async () => {
