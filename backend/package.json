@@ -35,7 +35,7 @@
     "@types/node": "^26.6.6",
     "@types/pg": "^8.23.1",
     "@types/supertest": "^7.2.1",
-    "js-yaml": "^5.5.0",
+    "js-yaml": "^5.5.1",
     "oxlint": "~1.95.0",
     "pg-mem": "^3.0.14",
     "prettier": "3.10.1",
